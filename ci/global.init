@@ -73,7 +73,7 @@ for job_id in $(query "${proj_id}/pipelines/${pip_id}/jobs" '.[].id'); do
     		docker_id=${job_id}
     		export docker_id
     	;;
-    	node)
+    	artifacts)
     		node_id=${job_id}
     		export node_id
     	;;
@@ -123,7 +123,7 @@ jq -r '
 			loki-assert-eq "node" "${line[0]}" "Invalid edge"
 			export docker_needs=1
 		;;
-		node)
+		artifacts)
 			case "${line[0]}" in
 				alpha)
 					(( node_needs++ ))
