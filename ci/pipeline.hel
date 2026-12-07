@@ -3,6 +3,6 @@ main=(
     "simple"
     "secrets"
     "parallel"
-    "node"
+    "artifacts"
     "docker"
 )
