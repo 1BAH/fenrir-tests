@@ -1,0 +1,41 @@
+#! /usr/bin/env loki
+
+loki-set-log-prefix "DCR: "
+
+loki-prog "Validating job.."
+
+loki-assert-eq 1 "${docker_needs}" "Invalid job dependencies!"
+
+job=$(query "${proj_id}/jobs/${docker_id}")
+
+stage=$(jq -r '.stage' <<< "$job")
+loki-assert-eq "build" "${stage}" "Invalid stage!"
+
+tags=$(jq -r '.tag_list[]' <<< "$job")
+loki-assert-eq "dt-ci" "${tags}" "Invalid tags!"
+
+status=$(jq -r '.status' <<< "$job")
+loki-assert-eq "success" "${status}" "The job has failed!"
+
+fail=$(jq -r '.allow_failure' <<< "$job")
+loki-assert-eq "false" "${fail}" "The job must be blocking!"
+
+loki-gorp
+
+loki-prog "Validating GLCR.."
+
+rrepos=$(query "${proj_id}/registry/repositories")
+repos=$(jq -r ".[] | select( .path == \"${pr_url,,}/calpine\")" <<< "${rrepos}")
+
+rid=$(jq -r '.id' <<< "${repos}")
+mu=$(query "${proj_id}/registry/repositories/${rid}/tags/mu")
+
+echo "$mu" | lokiw jq -r '.location'
+loki-assert-out "registry.gitlab.com/${pr_url,,}/calpine:mu"
+
+echo "$mu" | lokiw jq -r '.digest'
+loki-assert-nout ""
+
+loki-gorp
+
+loki-points +20

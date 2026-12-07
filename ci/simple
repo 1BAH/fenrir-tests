@@ -1,0 +1,23 @@
+#! /usr/bin/env loki
+
+loki-set-log-prefix "SMP: "
+
+loki-prog "Validating job.."
+
+job=$(query "${proj_id}/jobs/${simple_id}")
+
+stage=$(jq -r '.stage' <<< "$job")
+loki-assert-eq "simple" "${stage}" "Invalid stage!"
+
+tags=$(jq -r '.tag_list[]' <<< "$job")
+loki-assert-eq "dt-ci" "${tags}" "Invalid tags!"
+
+status=$(jq -r '.status' <<< "$job")
+loki-assert-eq "success" "${status}" "The job has failed!"
+
+fail=$(jq -r '.allow_failure' <<< "$job")
+loki-assert-eq "false" "${fail}" "The job must be blocking!"
+
+loki-gorp
+
+loki-points +20

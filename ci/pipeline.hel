@@ -1,7 +1,8 @@
 
-pre=()
-
 main=(
-    #"walk-inspections"
-    "ci"
+    "simple"
+    "secrets"
+    "parallel"
+    "node"
+    "docker"
 )

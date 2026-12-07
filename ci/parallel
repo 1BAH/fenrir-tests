@@ -1,0 +1,74 @@
+#! /usr/bin/env loki
+
+loki-set-log-prefix "PRL: "
+
+loki-prog "Validating jobs.."
+
+loki-prog "alpha"
+loki-assert-eq 1 "${alpha_needs}" "Invalid job dependencies!"
+
+joba=$(query "${proj_id}/jobs/${alpha_id}")
+
+stage=$(jq -r '.stage' <<< "$joba")
+loki-assert-eq "parallel" "${stage}" "Invalid stage!"
+
+tags=$(jq -r '.tag_list[]' <<< "$joba")
+loki-assert-eq "dt-ci" "${tags}" "Invalid tags!"
+
+status=$(jq -r '.status' <<< "$joba")
+loki-assert-eq "success" "${status}" "The job has failed!"
+
+fail=$(jq -r '.allow_failure' <<< "$joba")
+loki-assert-eq "false" "${fail}" "The job must be blocking!"
+loki-gorp
+
+loki-prog "beta"
+loki-assert-eq 1 "${beta_needs}" "Invalid job dependencies!"
+
+jobb=$(query "${proj_id}/jobs/${beta_id}")
+
+stage=$(jq -r '.stage' <<< "$jobb")
+loki-assert-eq "parallel" "${stage}" "Invalid stage!"
+
+tags=$(jq -r '.tag_list[]' <<< "$jobb")
+loki-assert-eq "dt-ci" "${tags}" "Invalid tags!"
+
+status=$(jq -r '.status' <<< "$jobb")
+loki-assert-eq "failed" "${status}" "The job has succeed!"
+
+fail=$(jq -r '.allow_failure' <<< "$jobb")
+loki-assert-eq "true" "${fail}" "The job must not be blocking!"
+loki-gorp
+
+loki-gorp
+
+loki-prog "Validating timings.."
+asec=$(date -d "$(jq -r '.started_at' <<< "$joba")" '+%s')
+aend=$(date -d "$(jq -r '.finished_at' <<< "$joba")" '+%s')
+
+if (( aend - asec < 45 )); then
+	loki-log fail "The job alpha has finished too fast!"
+	exit 99
+fi
+
+bsec=$(date -d "$(jq -r '.started_at' <<< "$jobb")" '+%s')
+bend=$(date -d "$(jq -r '.finished_at' <<< "$jobb")" '+%s')
+
+if (( bend - bsec < 45 )); then
+	loki-log fail "The job alpha has finished too fast!"
+	exit 99
+fi
+
+if (( asec > bsec )); then
+	dif=$(( asec - bsec ))
+else
+	dif=$(( bsec - asec ))
+fi
+
+if (( dif >= 45 )); then
+	loki-log fail "The jobs were not executed in parallel!"
+	exit 99
+fi
+loki-gorp
+
+loki-points +20

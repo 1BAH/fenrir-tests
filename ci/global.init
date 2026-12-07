@@ -1,0 +1,149 @@
+#! /usr/bin/env loki
+
+
+function query() {
+    if ! curl --fail -X GET -H "PRIVATE-TOKEN: ${token}"  -o "${OUT_FILE}" --stderr "${ERR_FILE}" "https://gitlab.com/api/v4/projects/${1}"; then
+        loki-log fail "Cannot access the repo"
+        exit 7
+    fi
+
+	if [ -n "$3" ]; then
+		cat "${OUT_FILE}"
+	elif [ -n "$2" ]; then
+        jq -r $2 "${OUT_FILE}"
+    else
+        jq . "${OUT_FILE}"
+    fi
+}
+export -f query
+
+
+token=$(< ../project.tkn)
+export token
+
+
+loki-prog "Detecting repo.."
+
+pr_url=$(grep 'submodule "ci"' -A 2 ../.gitmodules | tail -n 1 | grep -oE 'https://.*git' )
+loki-log info "Project URL: <$pr_url>"
+
+pr_url=${pr_url##*gitlab.com/}
+pr_url=${pr_url%%.git}
+loki-log info "Project path: <$pr_url>"
+export pr_url
+
+proj_id=$(query "${pr_url//'/'/%2F}" ".id")
+loki-log info "Project ID: <${proj_id}>"
+export proj_id
+
+pip_id=$(query "${proj_id}/pipelines?per_page=1"  ".[0].id")
+pip_iid=$(query "${proj_id}/pipelines?per_page=1"  ".[0].iid")
+loki-log info "Last pipeline ID: <$pip_id>"
+export pip_id
+
+status=$(query "${proj_id}/pipelines?per_page=1" .[0].status)
+loki-assert-eq "success" "$status" "The pipeline has failed"
+
+loki-gorp
+
+loki-prog "Detecting jobs.."
+
+for job_id in $(query "${proj_id}/pipelines/${pip_id}/jobs" '.[].id'); do
+    job_name=$(query "${proj_id}/jobs/${job_id}" '.name')
+    loki-log info "Found: <$job_name>"
+
+    case "$job_name" in
+    	simple)
+    		simple_id=${job_id}
+    		export simple_id
+    	;;
+    	secrets)
+    		secrets_id=${job_id}
+    		export secrets_id
+    	;;
+    	alpha)
+    		alpha_id=${job_id}
+    		export alpha_id
+    	;;
+    	beta)
+    		beta_id=${job_id}
+    		export beta_id
+    	;;
+    	docker)
+    		docker_id=${job_id}
+    		export docker_id
+    	;;
+    	node)
+    		node_id=${job_id}
+    		export node_id
+    	;;
+		*)
+ 			loki-log fail "Unspecified job is present!"
+ 			exit 7
+ 		;;
+ 	esac
+done
+
+loki-gorp
+
+loki-prog "Building DAG.."
+
+node_needs=0
+
+curl -fsS "https://gitlab.com/api/graphql" \
+  -H "PRIVATE-TOKEN: ${token}" \
+  -H "Content-Type: application/json" \
+  --data-binary @- << JSON |
+{
+  "query": "{ project(fullPath: \"$pr_url\") { pipeline(iid: \"$pip_iid\") { jobs(first: 100) { nodes { name needs(first: 100) { nodes { name } } } } } } }"
+}
+JSON
+jq -r '
+  .errors // empty,
+  (.data.project.pipeline.jobs.nodes[] as $job
+   | $job.needs.nodes[]?
+   | "\( .name ) -> \($job.name)")
+' | sort | uniq | while read -ra line; do
+	loki-log info "Got edge '${line[*]}'"
+	
+	case "${line[2]}" in
+		alpha)
+			loki-assert-eq "simple" "${line[0]}" "Invalid edge"
+			export alpha_needs=1
+		;;
+		beta)
+			loki-assert-eq "simple" "${line[0]}" "Invalid edge"
+			export beta_needs=1
+		;;
+		secrets)
+			loki-assert-eq "simple" "${line[0]}" "Invalid edge"
+			export secrets_needs=1
+		;;
+		docker)
+			loki-assert-eq "node" "${line[0]}" "Invalid edge"
+			export docker_needs=1
+		;;
+		node)
+			case "${line[0]}" in
+				alpha)
+					(( node_needs++ ))
+			  	;;
+				beta)
+					(( node_needs++ ))
+			  	;;
+				*)
+					loki-log fail "Invalid edge"
+					exit 8
+			  	;;
+			esac
+		;;
+		*)
+			loki-log fail "Invalid edge"
+			exit 8
+		;;
+	esac
+done
+
+export node_needs
+
+loki-gorp

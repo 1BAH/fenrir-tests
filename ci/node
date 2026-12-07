@@ -1,0 +1,69 @@
+#! /usr/bin/env loki
+
+loki-set-log-prefix "ND: "
+
+loki-prog "Validating job.."
+
+loki-assert-eq 2 "${node_needs}" "Invalid job dependencies!"
+
+jobb=$(query "${proj_id}/jobs/${node_id}")
+
+stage=$(jq -r '.stage' <<< "$jobb")
+loki-assert-eq "build" "${stage}" "Invalid stage!"
+
+tags=$(jq -r '.tag_list[]' <<< "$jobb")
+loki-assert-eq "dt-ci" "${tags}" "Invalid tags!"
+
+status=$(jq -r '.status' <<< "$jobb")
+loki-assert-eq "success" "${status}" "The job has succeed!"
+
+fail=$(jq -r '.allow_failure' <<< "$jobb")
+loki-assert-eq "false" "${fail}" "The job must not be blocking!"
+loki-gorp
+
+loki-prog "Validating artifacts.."
+
+ar=$(fenrir-tmp)
+rm -f "$ar"
+
+lokiw -e curl --fail -X GET -H "PRIVATE-TOKEN: ${token}" -L -o "$ar" "https://gitlab.com/api/v4/projects/${proj_id}/jobs/${node_id}/artifacts"
+
+lokiw -e -u "unzip -Z1 ${ar} | sort | grep -v '.*/$'"
+loki-assert-out 'build/site/_/css/site.css
+build/site/_/font/roboto-cyrillic-400-italic.woff2
+build/site/_/font/roboto-cyrillic-400-normal.woff2
+build/site/_/font/roboto-cyrillic-500-italic.woff2
+build/site/_/font/roboto-cyrillic-500-normal.woff2
+build/site/_/font/roboto-latin-400-italic.woff
+build/site/_/font/roboto-latin-400-italic.woff2
+build/site/_/font/roboto-latin-400-normal.woff
+build/site/_/font/roboto-latin-400-normal.woff2
+build/site/_/font/roboto-latin-500-italic.woff
+build/site/_/font/roboto-latin-500-italic.woff2
+build/site/_/font/roboto-latin-500-normal.woff
+build/site/_/font/roboto-latin-500-normal.woff2
+build/site/_/font/roboto-mono-latin-400-normal.woff
+build/site/_/font/roboto-mono-latin-400-normal.woff2
+build/site/_/font/roboto-mono-latin-500-normal.woff
+build/site/_/font/roboto-mono-latin-500-normal.woff2
+build/site/hi/hi/index.html
+build/site/_/img/back.svg
+build/site/_/img/caret.svg
+build/site/_/img/caution.svg
+build/site/_/img/chevron.svg
+build/site/_/img/home-o.svg
+build/site/_/img/home.svg
+build/site/_/img/important.svg
+build/site/_/img/menu.svg
+build/site/_/img/note.svg
+build/site/_/img/octicons-16.svg
+build/site/_/img/tip.svg
+build/site/_/img/todo.svg
+build/site/_/img/warning.svg
+build/site/index.html
+build/site/_/js/site.js
+build/site/_/js/vendor/highlight.js' "Invalid content!"
+
+loki-gorp
+
+loki-points +20
