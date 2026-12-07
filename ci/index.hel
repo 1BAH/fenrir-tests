@@ -18,4 +18,3 @@ scripts=(
 cfgs=(
 )
 blocking=0
-image="e"
