@@ -9,7 +9,7 @@ exit 222
 }
 scripts=(
     "docker"
-    "artifacts"
+    "node"
     "parallel"
     "secrets"
     "simple"
