@@ -1,0 +1,24 @@
+#! /usr/bin/env loki
+
+loki-set-log-prefix "ANT: "
+
+loki-prog "Validating content.."
+
+lokiw -e curl -L "${pages_url}/antora"
+loki-assert-rout '.*<p>The page you requested has been relocated to <a href="ff/15\.15/index\.html">ff/15\.15/index\.html</a>\.</p>.*' \
+                 'Invalid antora configuration!'
+
+lokiw -e curl -L "${pages_url}/antora/ff/15.15"
+loki-assert-rout '.*LECLERC.*' 'Invalid index!'
+loki-assert-rout '.*<a class="nav-link" href="fst\.html">F1</a>.*' 'Invalid navbar!'
+loki-assert-rout '.*<a class="nav-link" href="snd\.html">F2</a>.*' 'Invalid navbar!'
+
+lokiw -e curl -L "${pages_url}/antora/ff/15.15/fst.html"
+loki-assert-rout '.*<h1 class="page">F1</h1>.*' 'Invalid fst.adoc!'
+
+lokiw -e curl -L "${pages_url}/antora/ff/15.15/snd.html"
+loki-assert-rout '.*<h1 class="page">F2</h1>.*' 'Invalid snd.adoc!'
+
+loki-gorp
+
+loki-points +30

@@ -1,0 +1,37 @@
+#! /usr/bin/env loki
+
+
+function query() {
+    if ! curl --fail -X GET -H "PRIVATE-TOKEN: ${token}"  -o "${OUT_FILE}" --stderr "${ERR_FILE}" "https://gitlab.com/api/v4/projects/${1}"; then
+        loki-log fail "Cannot access the repo"
+        exit 7
+    fi
+
+	if [ -n "$3" ]; then
+		cat "${OUT_FILE}"
+	elif [ -n "$2" ]; then
+        jq -r $2 "${OUT_FILE}"
+    else
+        jq . "${OUT_FILE}"
+    fi
+}
+export -f query
+
+
+loki-prog "Detecting repo.."
+
+pr_url=$(grep 'submodule "pages"' -A 2 ../.gitmodules | tail -n 1 | grep -oE 'https://.*git' )
+loki-log info "Project URL: <$pr_url>"
+
+pr_url=${pr_url##*gitlab.com/}
+pr_url=${pr_url%%.git}
+
+user=${pr_url%%/*}
+proj=${pr_url##*/}
+pages_url="https://${user}.gitlab.io/${proj}"
+
+loki-log info "Pages root: <${pages_url}>"
+export pages_url
+
+loki-gorp
+

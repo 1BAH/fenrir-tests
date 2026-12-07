@@ -1,0 +1,26 @@
+#! /usr/bin/env loki
+
+loki-set-log-prefix "RGS: "
+
+loki-prog "Validating content.."
+
+lokiw -e curl -L "${pages_url}/registry"
+loki-assert-rout '.*<a href="\./sub/">sub</a>.*' 'Missing <sub> file'
+loki-assert-rout '.*<a href="\./a\.txt">a\.txt</a>.*' 'Missing <a.txt> file'
+loki-assert-rout '.*<a href="\./c\.txt">c\.txt</a>.*' 'Missing <c.txt> file'
+
+lokiw -e curl "${pages_url}/registry/a.txt"
+loki-assert-out 'verstappen' "Invalid content: <a.txt>"
+
+lokiw -e curl "${pages_url}/registry/c.txt"
+loki-assert-out 'verstappen' "Invalid content: <c.txt>"
+
+lokiw -e curl -L "${pages_url}/registry/sub"
+loki-assert-rout '.*<a href="\./b\.txt">b\.txt</a>.*' 'Missing <b.txt> file'
+
+lokiw -e curl "${pages_url}/registry/sub/b.txt"
+loki-assert-out 'antonelli' "Invalid content: <b.txt>"
+
+loki-gorp
+
+loki-points +20
