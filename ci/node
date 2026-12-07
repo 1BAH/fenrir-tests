@@ -28,8 +28,10 @@ rm -f "$ar"
 
 lokiw -e curl --fail -X GET -H "PRIVATE-TOKEN: ${token}" -L -o "$ar" "https://gitlab.com/api/v4/projects/${proj_id}/jobs/${node_id}/artifacts"
 
-lokiw -e -u "unzip -Z1 ${ar} | sort | grep -v '.*/$'"
-loki-assert-out 'build/site/_/css/site.css
+lokiw -e -u "unzip -Z1 ${ar} | sort -V | grep -v '.*/$'"
+loki-assert-out 'build/site/hi/hi/index.html
+build/site/index.html
+build/site/_/css/site.css
 build/site/_/font/roboto-cyrillic-400-italic.woff2
 build/site/_/font/roboto-cyrillic-400-normal.woff2
 build/site/_/font/roboto-cyrillic-500-italic.woff2
@@ -46,7 +48,6 @@ build/site/_/font/roboto-mono-latin-400-normal.woff
 build/site/_/font/roboto-mono-latin-400-normal.woff2
 build/site/_/font/roboto-mono-latin-500-normal.woff
 build/site/_/font/roboto-mono-latin-500-normal.woff2
-build/site/hi/hi/index.html
 build/site/_/img/back.svg
 build/site/_/img/caret.svg
 build/site/_/img/caution.svg
@@ -60,7 +61,6 @@ build/site/_/img/octicons-16.svg
 build/site/_/img/tip.svg
 build/site/_/img/todo.svg
 build/site/_/img/warning.svg
-build/site/index.html
 build/site/_/js/site.js
 build/site/_/js/vendor/highlight.js' "Invalid content!"
 
