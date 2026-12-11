@@ -18,3 +18,4 @@ scripts=(
 cfgs=(
 )
 blocking=0
+image="ghcr.io/devtools-course/task-ci:latest"
